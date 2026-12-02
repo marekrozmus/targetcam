@@ -1,0 +1,361 @@
+:root {
+  --bg: #f4f4f5;
+  --fg: #18181b;
+  --panel: #ffffff;
+  --border: #d4d4d8;
+  --ok: #16a34a;
+  --bad: #dc2626;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0d;
+    --fg: #e4e4e7;
+    --panel: #151518;
+    --border: #2a2a30;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, sans-serif;
+}
+
+.header {
+  padding: 10px 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+
+.main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+}
+
+.view {
+  position: relative;
+  flex: 1 1 0;
+  max-width: calc((100vh - 140px) * 4 / 3);
+  background: #000;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.view { cursor: crosshair; }
+
+.thermal-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.overlay { position: absolute; inset: 0; pointer-events: none; }
+
+.marker {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+}
+.marker::before, .marker::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+  box-shadow: 0 0 2px #000;
+}
+.marker::before { left: 0; right: 0; top: 50%; height: 1px; }
+.marker::after { top: 0; bottom: 0; left: 50%; width: 1px; }
+.marker.max { color: #fff; }
+.marker.min { color: #38bdf8; }
+.marker.center { color: #4ade80; }
+.marker-label {
+  position: absolute;
+  left: 16px;
+  top: -14px;
+  font-size: 12px;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.7);
+  color: #e4e4e7;
+}
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+.statusbar .spacer { flex: 1; }
+.dot { width: 9px; height: 9px; border-radius: 50%; }
+.dot.ok { background: var(--ok); }
+.dot.bad { background: var(--bad); }
+.statusbar .dot:not(:first-child) { margin-left: 12px; }
+
+.badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  background: var(--bad);
+  color: #fff;
+  border-radius: 3px;
+}
+
+.controls {
+  flex: 0 0 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.controls h3 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.controls .row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.controls label { display: flex; align-items: center; gap: 6px; }
+.controls input[type="number"] { width: 70px; }
+.controls select, .controls input[type="number"], .controls button {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+.controls button { cursor: pointer; }
+.controls .seg { display: inline-flex; }
+.controls .seg button { border-radius: 0; }
+.controls .seg button:first-child { border-radius: 4px 0 0 4px; }
+.controls .seg button:last-child { border-radius: 0 4px 4px 0; }
+.controls .seg button.on { background: var(--fg); color: var(--bg); }
+.hint { margin: 6px 0 0; opacity: 0.6; font-size: 12px; word-break: break-all; }
+.error { margin: 0; color: var(--bad); }
+
+@media (max-width: 800px) {
+  .main { flex-direction: column; align-items: stretch; }
+  .controls { flex: none; }
+}
+
+.marker.spot { color: #facc15; pointer-events: auto; cursor: pointer; }
+.tooltip {
+  position: absolute;
+  transform: translate(12px, 12px);
+  padding: 2px 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.75);
+  border-radius: 3px;
+}
+.clear-spots {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+/* ---- mode switch ---- */
+.modes {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.modes button {
+  font: inherit;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  padding: 6px 14px;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.modes button small { opacity: 0.6; margin-left: 4px; }
+.modes button.on {
+  opacity: 1;
+  background: var(--panel);
+  border-color: var(--border);
+  margin-bottom: -1px;
+}
+
+/* ---- Robocop HUD (green full-frame crosshair, like the film's "TARGETING_" view) ---- */
+.robocop-view { touch-action: none; --hud: #4dff7c; }
+.hud-target {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hud-target polygon, .hud-target rect {
+  fill: rgba(77, 255, 124, 0.38);
+  stroke: var(--hud);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px var(--hud));
+}
+.hud-line {
+  position: absolute;
+  background: var(--hud);
+  box-shadow: 0 0 4px var(--hud);
+}
+.hud-v { top: 0; bottom: 0; width: 1px; transform: translateX(-0.5px); }
+.hud-h { left: 0; right: 0; height: 1px; transform: translateY(-0.5px); }
+.hud-tick {
+  position: absolute;
+  width: 14px;
+  height: 1px;
+  background: var(--hud);
+  box-shadow: 0 0 4px var(--hud);
+  transform: translate(-50%, -50%) rotate(-55deg);
+}
+/* Invisible until a target is found. The lines wait in the bottom-left corner, slide in to the target
+   (450 ms, keep in sync with SLIDE_MS in lib/useAim.ts), then follow it closely. */
+.hud-line, .hud-tick {
+  opacity: 0;
+  transition: left 450ms cubic-bezier(0.16, 0.84, 0.3, 1), top 450ms cubic-bezier(0.16, 0.84, 0.3, 1), opacity 150ms;
+}
+.hud-line.arriving, .hud-tick.arriving { opacity: 1; }
+.hud-line.tracking, .hud-tick.tracking { opacity: 1; transition: left 60ms linear, top 60ms linear, opacity 150ms; }
+.hud-line.reset, .hud-tick.reset { opacity: 0; transition: none; }
+.hud-text {
+  position: absolute;
+  left: 4%;
+  bottom: 8%;
+  font: 600 clamp(12px, 2.2vw, 18px) ui-monospace, "Courier New", monospace;
+  letter-spacing: 0.08em;
+  color: var(--hud);
+  text-shadow: 0 0 4px var(--hud);
+}
+.hud-cursor { animation: hud-blink 1s steps(1) infinite; }
+.hud-sub { margin-top: 2px; font-size: 0.65em; opacity: 0.85; }
+@keyframes hud-blink { 50% { opacity: 0; } }
+
+.drag-box {
+  position: absolute;
+  border: 1px dashed #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+.lost-banner, .hint-banner {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  font: 600 12px ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  border-radius: 3px;
+  max-width: 92%;
+  text-align: center;
+}
+.lost-banner { background: rgba(220, 38, 38, 0.85); color: #fff; }
+.hint-banner { background: rgba(0, 0, 0, 0.6); color: #e4e4e7; }
+.controls label.stack { flex-direction: column; align-items: stretch; }
+.controls input[type="text"] { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; }
+.controls input[type="range"] { width: 100%; }
+
+/* ---- Film look for the Robocop view: old video monitor, see reference/Prime_Directives.webp ---- */
+.thermal-canvas.film {
+  filter: saturate(0.75) contrast(1.1) brightness(1) blur(0.4px);
+  animation: film-flicker 0.12s steps(2) infinite;
+}
+@keyframes film-flicker { 50% { opacity: 0.97; } }
+@media (prefers-reduced-motion: reduce) { .thermal-canvas.film { animation: none; } }
+
+.crt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px), /* scanlines */
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.42) 100%); /* vignette */
+}
+.crt::after { /* cool green-grey cast */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(60, 150, 110, 0.12);
+  mix-blend-mode: soft-light;
+}
+
+/* HUD text like the reference: wide, bright green, soft glow (the scanlines run over it) */
+.hud-text {
+  font-family: Bahnschrift, Eurostile, "Segoe UI", ui-sans-serif, sans-serif;
+  font-weight: 500;
+  font-size: clamp(14px, 3vw, 26px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 6px rgba(70, 255, 120, 0.75);
+}
+
+/* ---- expression readout next to a tracked face (Robocop mode, "Read emotions") ---- */
+.emo-panel {
+  position: absolute;
+  width: clamp(150px, 26%, 230px);
+  padding: 6px 8px;
+  font-family: Bahnschrift, Eurostile, "Segoe UI", ui-sans-serif, sans-serif;
+  font-size: clamp(10px, 1.5vw, 13px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hud);
+  background: rgba(0, 20, 8, 0.45);
+  border: 1px solid var(--hud);
+  text-shadow: 0 0 5px rgba(70, 255, 120, 0.6);
+  box-shadow: 0 0 8px rgba(70, 255, 120, 0.25);
+  pointer-events: none;
+  transition: transform 250ms ease; /* only the side flip; the position is eased in EmotionPanel */
+}
+.emo-title { font-size: 1.5em; font-weight: 600; margin-bottom: 4px; }
+.emo-title span { font-size: 0.7em; opacity: 0.8; margin-left: 4px; }
+.emo-row { display: flex; align-items: center; gap: 6px; line-height: 1.5; }
+.emo-name { flex: 0 0 5.5em; opacity: 0.85; }
+.emo-bar { flex: 1; height: 5px; background: rgba(70, 255, 120, 0.15); }
+.emo-bar i { display: block; height: 100%; background: var(--hud); box-shadow: 0 0 4px var(--hud); transition: width 120ms linear; }
+.emo-verdict { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(70, 255, 120, 0.5); text-transform: none; letter-spacing: 0.02em; line-height: 1.25; }
+.emo-foot { margin-top: 5px; font-size: 0.75em; opacity: 0.55; }

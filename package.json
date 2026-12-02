@@ -1,0 +1,15 @@
+{
+  "name": "targetcam",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "engines": { "node": ">=20.9" },
+  "scripts": {
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "dev:web": "pnpm --filter @targetcam/web dev"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0"
+  }
+}

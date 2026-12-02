@@ -1,0 +1,390 @@
+/* Targetcam theme: a dark, HUD-style look (think RoboCop's visor). Loaded after globals.css, so it wins.
+   The accent colour follows the mode: green for Robocop, amber for Predator (see .shell[data-mode]). */
+
+:root {
+  color-scheme: dark;
+  --bg: #03080a;
+  --panel: rgba(5, 18, 13, 0.86);
+  --fg: #cfe9d9;
+  --muted: #7ca58f;
+  --accent: #4dff7c;
+  --accent-dim: rgba(77, 255, 124, 0.13);
+  --border: rgba(77, 255, 124, 0.3);
+  --ok: #4dff7c;
+  --bad: #ff4d4d;
+  --warn: #ffb000;
+  --font-ui: Bahnschrift, "Segoe UI Variable Display", "Segoe UI", Eurostile, ui-sans-serif, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "SF Mono", ui-monospace, monospace;
+}
+.shell[data-mode="predator"] {
+  --accent: #ff9b21;
+  --accent-dim: rgba(255, 155, 33, 0.13);
+  --border: rgba(255, 155, 33, 0.32);
+}
+
+.shell[data-mode="terminator"] {
+  --accent: #ff3b30;
+  --accent-dim: rgba(255, 59, 48, 0.14);
+  --border: rgba(255, 59, 48, 0.34);
+}
+
+::selection { background: var(--accent); color: #001208; }
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+body {
+  font-family: var(--font-ui);
+  color: var(--fg);
+  background:
+    radial-gradient(1100px 520px at 50% -8%, rgba(77, 255, 124, 0.09), transparent 62%),
+    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 100% 36px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px) 0 0 / 36px 100%,
+    var(--bg);
+}
+/* faint monitor scanlines over the whole page (clicks pass straight through) */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.5) 0 1px, transparent 1px 3px);
+  opacity: 0.22;
+}
+
+.shell { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+
+/* ---- header ---- */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  --hd: #4dff7c;
+  color: var(--hd);
+  text-shadow: 0 0 12px currentColor;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hd) 10%, transparent), transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--hd) 32%, transparent);
+}
+body:has(.shell[data-mode="predator"]) .header { --hd: #ff9b21; }
+body:has(.shell[data-mode="terminator"]) .header { --hd: #ff3b30; }
+.header .logo {
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  filter: drop-shadow(0 0 6px currentColor);
+  animation: logo-pulse 3.2s ease-in-out infinite;
+}
+.header small { font-size: 10px; font-weight: 400; letter-spacing: 0.26em; color: var(--muted); text-shadow: none; }
+.header .spacer { flex: 1; }
+.header .clock { font-family: var(--font-mono); font-size: 12px; font-weight: 400; letter-spacing: 0.12em; color: var(--muted); text-shadow: none; }
+@keyframes logo-pulse { 50% { opacity: 0.55; } }
+
+/* ---- mode tabs ---- */
+.modes { gap: 8px; padding: 12px 22px 0; border-bottom: 1px solid var(--border); }
+.modes button {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 0;
+  padding: 9px 20px;
+  clip-path: polygon(0 10px, 10px 0, 100% 0, 100% 100%, 0 100%);
+  transition: color 0.15s, background 0.15s;
+}
+.modes button small { margin-left: 8px; font-size: 9px; letter-spacing: 0.1em; opacity: 0.65; text-transform: none; }
+.modes button:hover { color: var(--fg); }
+.modes button.on {
+  color: var(--accent);
+  background: var(--accent-dim);
+  margin-bottom: 0;
+  text-shadow: 0 0 10px var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* ---- layout ---- */
+.main { gap: 22px; padding: 22px; }
+
+/* ---- the video frame: glowing edge and corner brackets ---- */
+.view {
+  max-width: calc((100vh - 240px) * 4 / 3); /* header + tabs + padding + status bar take about 240px */
+  border: 1px solid var(--border);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), 0 0 34px var(--accent-dim), inset 0 0 50px rgba(0, 0, 0, 0.55);
+}
+.corners::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  z-index: 5;
+  pointer-events: none;
+  --c: var(--accent);
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / 22px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 0 / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 22px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 100% / 22px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 100% / 2px 22px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 22px 2px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 2px 22px no-repeat;
+  filter: drop-shadow(0 0 3px var(--accent));
+  opacity: 0.85;
+}
+
+/* small readout inside the frame: LIVE dot, camera, size, fps */
+.view-hud {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: clamp(9px, 1.2vw, 11px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-shadow: 0 0 6px var(--accent), 0 0 3px #000, 0 1px 2px #000; /* readable on any picture */
+}
+.view-hud .live { display: inline-flex; align-items: center; gap: 6px; color: #ff6b6b; text-shadow: 0 0 6px #ff4d4d; }
+.view-hud .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ff4d4d; box-shadow: 0 0 8px #ff4d4d; animation: live-blink 1.4s steps(1) infinite; }
+@keyframes live-blink { 50% { opacity: 0.2; } }
+
+.placeholder {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+  text-shadow: 0 0 8px var(--accent);
+  background: rgba(0, 6, 3, 0.82);
+}
+.placeholder::after { content: "_"; margin-left: 4px; animation: hud-blink 1s steps(1) infinite; }
+
+/* ---- control panel ---- */
+.controls {
+  position: relative;
+  flex: 0 0 272px;
+  gap: 18px;
+  padding: 18px 16px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--fg);
+  /* the corner brackets are backgrounds of the panel itself, so they stay put while its content scrolls */
+  background:
+    linear-gradient(var(--accent), var(--accent)) 0 0 / 14px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 0 0 / 2px 14px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 100% 100% / 14px 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 100% 100% / 2px 14px no-repeat,
+    var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: inset 0 0 36px var(--accent-dim), 0 0 24px rgba(0, 0, 0, 0.5);
+  animation: panel-in 0.4s ease-out both;
+  /* never taller than the space between the header and the status bar: scroll inside instead */
+  max-height: calc(100vh - 170px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent; /* easy to spot: the panel can be longer than the window */
+}
+@keyframes panel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.controls h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--accent);
+  opacity: 1;
+}
+.controls h3::before { content: "\25B8"; font-size: 10px; }
+.controls h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border), transparent); }
+
+.controls select,
+.controls input[type="number"],
+.controls input[type="text"],
+.controls button {
+  font-family: var(--font-ui);
+  color: var(--fg);
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  padding: 6px 10px;
+  transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.controls select:focus,
+.controls input:focus-visible,
+.controls button:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 12px var(--accent-dim); }
+.controls button { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; }
+.controls button:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); box-shadow: 0 0 14px var(--accent-dim); }
+.controls button:active:not(:disabled) { transform: translateY(1px); }
+.controls button:disabled { opacity: 0.32; cursor: default; }
+.controls .seg button, .controls .seg button:first-child, .controls .seg button:last-child { border-radius: 0; }
+.controls .seg button + button { border-left: none; }
+.controls .seg button.on { color: #001a09; background: var(--accent); border-color: var(--accent); box-shadow: 0 0 14px var(--accent-dim); font-weight: 600; }
+.controls input[type="checkbox"], .controls input[type="range"] { accent-color: var(--accent); }
+.controls label { color: var(--fg); }
+.hint { color: var(--muted); opacity: 1; font-size: 12px; line-height: 1.4; word-break: normal; overflow-wrap: anywhere; }
+.error { color: var(--bad); text-shadow: 0 0 8px rgba(255, 77, 77, 0.5); }
+
+/* ---- status bar ---- */
+.statusbar {
+  gap: 10px;
+  padding: 9px 22px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: linear-gradient(0deg, var(--accent-dim), transparent);
+  border-top: 1px solid var(--border);
+}
+.dot { box-shadow: 0 0 8px currentColor; }
+.dot.ok { background: var(--ok); color: var(--ok); }
+.dot.bad { background: var(--bad); color: var(--bad); }
+.statusbar .item { color: var(--fg); }
+
+/* ---- small things ---- */
+.badge { top: 14px; left: auto; right: 18px; z-index: 6; font-family: var(--font-mono); background: rgba(255, 77, 77, 0.9); border-radius: 0; box-shadow: 0 0 12px rgba(255, 77, 77, 0.6); }
+.clear-spots { font-family: var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; border-radius: 0; }
+.tooltip { font-family: var(--font-mono); border-radius: 0; border: 1px solid var(--accent); color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .header .logo, .view-hud .live::before, .controls { animation: none; }
+}
+@media (max-width: 800px) {
+  .main { padding: 12px; gap: 14px; }
+  .modes { padding: 10px 12px 0; }
+  .view { flex: none; width: 100%; max-width: none; } /* stacked: let the aspect ratio set the height */
+  .controls { max-height: none; overflow: visible; } /* stacked: the page itself scrolls */
+}
+
+/* ---- expression readout: matches the theme ---- */
+.emo-title em { margin-left: 6px; font-size: 0.5em; font-style: normal; letter-spacing: 0.12em; opacity: 0.8; border: 1px solid currentColor; padding: 1px 4px; vertical-align: middle; }
+.emo-raw { margin-top: 5px; font-size: 0.8em; letter-spacing: 0.04em; text-transform: none; opacity: 0.75; font-family: var(--font-mono); }
+
+/* ---- Terminator mode: the T-800's red vision (colours measured from reference/terminator_1.jpg and _2.png) ---- */
+.terminator-view { --hud: #ff4a3d; --t-text: #d9f0e6; --t-wire: #f2f8dc; --t-grid: #bfeee6; container-type: inline-size; }
+/* brightness -> colour through the measured mapping (SVG filter #t800-red, see RedFilter.tsx). The film is graded
+   bright (its red channel is mostly 150-250), so a normally exposed camera picture is lifted first. */
+.terminator-view .thermal-canvas { filter: brightness(1.2) contrast(1.12) url(#t800-red); }
+.terminator-view .thermal-canvas.film { filter: brightness(1.2) contrast(1.12) url(#t800-red) blur(0.4px); }
+.terminator-view .crt::after { display: none; } /* the colour comes from the mapping, no extra cast */
+
+.scan-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #ff9a8a 20%, #ff9a8a 80%, transparent);
+  box-shadow: 0 0 18px 6px rgba(255, 90, 70, 0.5);
+  animation: scan-sweep 1.4s linear infinite;
+}
+@keyframes scan-sweep { from { top: 0; } to { top: 100%; } }
+
+/* a found item: a wireframe mesh over it, revealed from the top down */
+.scan-mesh { position: absolute; clip-path: inset(0 0 100% 0); animation: mesh-reveal 0.8s ease-out forwards; }
+.scan-mesh svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.scan-mesh path { fill: none; stroke: var(--t-wire); stroke-width: 1.1px; vector-effect: non-scaling-stroke; opacity: 0.8; filter: drop-shadow(0 0 2px rgba(242, 248, 220, 0.7)); }
+.scan-mesh.primary path { stroke-width: 1.5px; opacity: 1; }
+.scan-mesh.cut path:first-child { stroke-width: 1.8px; opacity: 1; } /* the outline itself, a little stronger than the grid */
+.scan-mesh.cut path { stroke-linejoin: round; }
+@keyframes mesh-reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(-30px -30px -30px -30px); } }
+.scan-tag {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 5px);
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: clamp(9px, 1.3cqw, 12px);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--t-text);
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* the screen text: pale mint-white, wide and bold, with a soft dark edge (see the reference frames) */
+.t-hud { position: absolute; inset: 0; pointer-events: none; }
+.t-block, .t-pair, .t-right {
+  font-family: "Eurostile Extended", Eurostile, Microgramma, "Bahnschrift SemiBold", Bahnschrift, "Segoe UI Semibold", "Segoe UI", sans-serif;
+  font-weight: 700;
+  font-size: clamp(9px, 1.7cqw, 22px);
+  line-height: 1.14;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: pre;
+  color: var(--t-text);
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(0, 0, 0, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+.t-block { position: absolute; transform: scaleX(1.1); transform-origin: left top; }
+.t-lt { left: 3%; top: 22%; }
+.t-lm { left: 3%; top: 47%; }
+.t-lm div:nth-child(3) { margin-top: 0.5em; }
+.t-lm div:nth-child(4) { margin-top: -0.2em; }
+.t-stars { font-size: 0.7em; letter-spacing: 0.2em; line-height: 1; }
+.t-gap { height: 0.9em; }
+.t-swap .t-lt, .t-swap .t-lm { left: auto; right: 3%; transform-origin: right top; }
+.t-swap .t-right { right: auto; left: 3%; }
+.t-right { position: absolute; right: 3%; top: 8%; width: 30%; }
+.t-right .t-block { position: static; }
+.t-map { display: block; width: 78%; margin-bottom: 4%; overflow: visible; background: rgba(0, 12, 12, 0.18); }
+.t-map line { stroke: var(--t-grid); stroke-width: 0.8px; vector-effect: non-scaling-stroke; opacity: 0.85; }
+.t-map .blip { fill: var(--t-text); opacity: 0.85; }
+.t-map .blip.primary { opacity: 1; animation: blip 1s steps(1) infinite; }
+@keyframes blip { 50% { opacity: 0.25; } }
+.t-pair { position: absolute; font-size: clamp(8px, 1.25cqw, 14px); line-height: 1; letter-spacing: 0.02em; }
+.t-pair-left { text-align: right; }
+@media (prefers-reduced-motion: reduce) { .scan-sweep, .t-map .blip.primary { animation: none; } .scan-mesh { animation-duration: 0.01s; } }
+
+.controls button.primary { color: #1a0200; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.controls button.primary:hover:not(:disabled) { color: #1a0200; background: var(--accent); box-shadow: 0 0 18px var(--accent); }
+.scan-list { margin: 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.scan-list li { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.scan-list li span { color: var(--accent); }
+.scan-list li em { margin-left: auto; font-style: normal; color: var(--muted); }
+.scan-list li.primary { color: var(--accent); text-shadow: 0 0 8px var(--accent); }
+
+/* ---- Predator targeting: a red triangle that contracts, a cyan lock outline, three beams and three dots ---- */
+.predator-view { container-type: inline-size; }
+.pt-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; overflow: hidden; }
+
+/* Predator: changing alien glyphs along the bottom edge */
+.pt-strip { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 0 2.2% 1.6%; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.pt-glyphs { width: min(60%, 520px); height: auto; fill: none; stroke: #ff6a3d; stroke-width: 0.55; stroke-linecap: square; filter: drop-shadow(0 0 2px rgba(255, 70, 30, 0.8)); }
+
+/* Predator signal glitches: a copy of the picture drawn over it for a moment (see PredatorGlitch) */
+.glitch-canvas { pointer-events: none; z-index: 2; }
+
+/* Consent window before a model is downloaded (see ModelConsent) */
+.consent-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, 0.7); padding: 16px; }
+.consent { max-width: 520px; width: 100%; max-height: 90vh; overflow: auto; padding: 16px 18px; background: var(--panel, #0c1410); border: 1px solid var(--hud); box-shadow: 0 0 18px rgba(0, 0, 0, 0.8), 0 0 8px var(--hud); }
+.consent h3 { margin-top: 0; }
+.consent-model { margin: 12px 0; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.15); }
+.consent-model span { opacity: 0.7; margin-left: 6px; }
+.consent-model p { margin: 4px 0; }
+.consent-model a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
+.consent-model code { overflow-wrap: anywhere; }
+.consent-bar { height: 6px; margin: 8px 0; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.consent-bar i { display: block; height: 100%; width: 35%; background: var(--hud); animation: consent-slide 1.1s ease-in-out infinite; }
+@keyframes consent-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .consent-bar i { animation: none; width: 100%; opacity: 0.6; } }
+.consent-chip { position: fixed; left: 16px; bottom: 44px; z-index: 40; padding: 6px 10px; font-size: 12px; background: rgba(0, 0, 0, 0.8); border: 1px solid var(--hud); display: flex; gap: 10px; align-items: center; }
+.consent .row { display: flex; gap: 8px; margin-top: 8px; }

@@ -1,0 +1,18 @@
+[project]
+name = "targetcam-backend"
+version = "0.1.0"
+description = "Targetcam backend: InfiRay P2 Pro capture and thermal decoding"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.26",
+  "opencv-python>=4.9",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

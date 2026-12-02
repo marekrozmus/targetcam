@@ -1,0 +1,22 @@
+node_modules/
+.turbo/
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.next/
+output/
+.claude
+next-env.d.ts
+*.tsbuildinfo
+*.onnx
+
+# film stills used as private styling reference (copyrighted: do not publish)
+reference/
+
+# private working notes (the public roadmap is ROADMAP.md)
+PLAN.md
+
+# local backups
+targetcam-backup-*.zip
+out/
