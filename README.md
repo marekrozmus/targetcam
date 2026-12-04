@@ -10,6 +10,13 @@ See `ROADMAP.md` for what is done and what is planned.
 > by; they and any related marks belong to their owners. The visuals are drawn from scratch for this project, and no
 > film footage, stills, sound or artwork is included.
 
+<p align="center">
+  <a href="docs/images/thermal-view.jpg"><img src="docs/images/thermal-view.jpg" width="32%" alt="Thermal view of a face with the target lock, glyph strip and controls"></a>
+  <a href="docs/images/pen-tracking.jpg"><img src="docs/images/pen-tracking.jpg" width="32%" alt="A pen followed by the Robocop-style green outline and targeting readout"></a>
+  <a href="docs/images/object-scan.jpg"><img src="docs/images/object-scan.jpg" width="32%" alt="A hand wrapped in a wireframe mesh with the Terminator-style red screen text"></a>
+</p>
+<p align="center"><sub>Thermal view with target lock · pen tracking · continuous wireframe scan (click an image to enlarge)</sub></p>
+
 ## Quick start
 
 You need **Python 3.10+** and, once, **Node.js 20.9+** (only to build the web page; `.nvmrc` pins Node 24, the LTS the author tests with). Windows, macOS and Linux:
@@ -76,6 +83,9 @@ components (`Clock.tsx`, `ViewHud.tsx`).
 
 ## Features
 
+<p align="center"><a href="docs/images/thermal-view.jpg"><img src="docs/images/thermal-view.jpg" width="70%" alt="Thermal view of a face with the target lock, glyph strip and controls"></a></p>
+
+
 - Live thermal image (pixelated upscale) with min, max and center markers. The default colormap, **predator**, is the
   film's thermal palette: hard-edged bands from black through navy, blue, cyan, green, yellow, orange and red to a pale
   hot core (the order and hues were measured from the film clip, the brightness is set for a screen); the usual
@@ -106,6 +116,9 @@ components (`Clock.tsx`, `ViewHud.tsx`).
 - Auto-reconnect when the backend drops; the backend retries every 2 s when the camera is missing or unplugged.
 
 ## Robocop mode (visible-light camera, lock onto a pen)
+
+<p align="center"><a href="docs/images/pen-tracking.jpg"><img src="docs/images/pen-tracking.jpg" width="70%" alt="A pen followed by the Robocop-style green outline and targeting readout"></a></p>
+
 
 Switch to the **Robocop** tab. Pick a camera in the side panel (the thermal camera is never offered, and only
 the active mode keeps its camera open). Then **drag a box around the pen**. A tracker follows only that box and the
@@ -213,6 +226,9 @@ into `apps/backend/models/` (used automatically, tracker `vit`), or use a build 
 (`opencv-contrib-python`, which replaces `opencv-python` in the venv; used automatically, tracker `csrt`).
 
 ## Terminator mode (continuous scan, the mesh is redrawn every pass)
+
+<p align="center"><a href="docs/images/object-scan.jpg"><img src="docs/images/object-scan.jpg" width="70%" alt="A hand wrapped in a wireframe mesh with the Terminator-style red screen text"></a></p>
+
 
 A tab with the T-800's red vision, modelled on two film frames (not included in the repository). Pick a camera, type what
 to look for (default `face`) and press **Scan**.
