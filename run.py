@@ -12,7 +12,9 @@ Nothing is installed without asking. If something is missing it says what and as
 Then the backend starts and serves the page and the API on one address (default http://localhost:8000) and your
 browser opens. Ctrl+C stops it. AI models are not part of this: the app asks before downloading each of them.
 
-Options:  --port N   --host ADDR   --no-browser   --yes   --rebuild-web
+Options:  --port N   --host ADDR   --no-browser   --yes   --rebuild-web   --hands
+--hands also installs `mediapipe` (about 100 MB with its helpers), needed only for the word "hand" in Terminator and
+Robocop's AI method. The hand model itself (8 MB) is downloaded later, after the app asks.
 Setting TARGETCAM_PYTHON=<python> uses that interpreter as it is (no .venv, no package check).
 """
 import argparse
@@ -125,6 +127,7 @@ def main() -> int:
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--yes", "-y", action="store_true", help="answer yes to the questions")
     parser.add_argument("--rebuild-web", action="store_true", help="build the web page again")
+    parser.add_argument("--hands", action="store_true", help="install mediapipe for hand detection (optional, large)")
     args = parser.parse_args()
 
     if sys.version_info < MIN_PYTHON:
@@ -133,6 +136,10 @@ def main() -> int:
     python = backend_python(args.yes)
     if python is None:
         return 1
+    if args.hands and subprocess.call([python, "-c", "import mediapipe"], stderr=subprocess.DEVNULL) != 0:
+        if ask("Install mediapipe from PyPI for hand detection? (about 100 MB with its helpers)", args.yes):
+            if run([python, "-m", "pip", "install", "mediapipe"]) != 0:
+                print("pip could not install mediapipe (see above); everything except the word \"hand\" still works.")
     if args.rebuild_web or not web_built():
         if not build_web(args.yes):
             print("Continuing without the web page: only the API runs (for development: pnpm dev:web).")

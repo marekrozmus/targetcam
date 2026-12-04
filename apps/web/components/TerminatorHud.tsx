@@ -23,10 +23,11 @@ function useTick(active: boolean, ms: number) {
  * a key make React keep stale copies in the DOM.
  */
 function Block({ lines, live, step = 230 }: { lines: string[]; live: boolean; step?: number }) {
+  // `once`: a scan that repeats changes the numbers every pass; they update in place, they are not typed out again
   return (
     <>
       {lines.map((t, i) => (
-        <div key={i}>{live ? t : <Typed text={t} delay={i * step} />}</div>
+        <div key={i}>{live ? t : <Typed text={t} delay={i * step} once />}</div>
       ))}
     </>
   );
@@ -69,7 +70,7 @@ export default function TerminatorHud({ result, scanning, scanKey, word }: { res
   const acquire = `ACQUIRE ${(word.split(",")[0] ?? "").trim().toUpperCase() || "TARGET"}`;
   const status = scanning ? "ALL MEASURE" : data ? (data.count ? "ALL MEASURED" : "NO MATCH") : "STANDBY";
 
-  // `slot` makes the key unique among siblings; `scanKey` restarts the typing for every new result
+  // `slot` makes the key unique among siblings; `scanKey` restarts the typing for the first result after nothing was shown
   const block = (slot: string, lines: string[]) => <Block key={`${slot}-${scanKey}-${scanning}`} lines={lines} live={scanning} />;
 
   // keep the text off the best item: when it is on the right half, the layout flips to the other side

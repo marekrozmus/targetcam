@@ -13,8 +13,10 @@ film-inspired modes. See `README.md` for how to run it and how each part works.
   from a box you draw, finds it again if it leaves the picture), *Lock* (OpenCV tracker), *Auto* (show a pen and hold it still, no box and no model) and *AI* (find things by name:
   faces, eyes and heads with a fast built-in detector, a small list of everyday things with YOLOX). Film-style HUD, scanlines and
   interlacing, mirror, optional facial-expression readout (a toy), eased face rectangle and readout panel.
-- **Terminator (scan once):** one scan of the picture; everything found is marked with a wireframe mesh and the
-  screen text of the film; Rescan searches again.
+- **Terminator (continuous scan):** the picture is searched again and again; every result is drawn as a wireframe mesh from
+  top to bottom over what was found (no visible scan line), with the screen text of the film; Stop freezes the marks.
+- **Hands:** the word `hand` / `thumbs up` finds hands through the optional MediaPipe Hand Landmarker; the mesh wraps the
+  finger silhouette.
 - **Consent before downloads:** no model file is fetched until the user agrees in a window that names its size, source
   and destination.
 - **One-command start:** `python run.py` makes the virtual environment and builds the web page (asking first), then the

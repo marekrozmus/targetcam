@@ -27,6 +27,7 @@ class Detection:
     h: float
     label: str
     score: float
+    outline: tuple[tuple[int, int], ...] | None = None  # the object's own boundary, when the detector knows it (hands)
 
 
 class Detector(Protocol):

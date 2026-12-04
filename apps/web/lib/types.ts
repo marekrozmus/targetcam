@@ -114,7 +114,7 @@ export interface RobocopStatus {
   target: TargetState;
 }
 
-// ---- Terminator mode: one-shot scan ----
+// ---- Terminator mode: the scan (one request; the web page repeats it) ----
 
 export interface ScanItem {
   label: string; // "face", "cup", ...
@@ -148,5 +148,6 @@ export interface ModelInfo {
   folder: string;
   state: "present" | "downloading" | "error" | "needed" | "declined" | "absent";
   error: string | null;
-  downloaded_mb: number;
+  downloaded_mb: number; // fetched so far while downloading
+  total_mb: number; // the size the server announced (else the size listed in the spec)
 }

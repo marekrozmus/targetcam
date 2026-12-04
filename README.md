@@ -2,7 +2,7 @@
 
 Live thermal viewer for the InfiRay P2 Pro (USB, UVC camera) with a Python backend and a Next.js frontend.
 Three modes: **Predator** (the P2 Pro thermal view), **Robocop** (a normal webcam, lock onto a pen or a face) and
-**Terminator** (scan the webcam picture once and mark everything found).
+**Terminator** (scan the webcam picture continuously and wrap a wireframe mesh around everything found).
 See `ROADMAP.md` for what is done and what is planned.
 
 > **Unofficial fan project.** Targetcam is not affiliated with, authorised or endorsed by the makers or rights holders of
@@ -159,6 +159,12 @@ Finding methods are pluggable (`METHODS` in `apps/backend/app/robocop.py`) and c
     `chair`, `backpack`, `banana`, `apple` (and a few synonyms such as `mug` or `monitor`): **YOLOX-S** from the
     OpenCV Zoo, a 35 MB ONNX file run through OpenCV (`apps/backend/app/objects.py`), no PyTorch. It knows the 80 COCO
     object classes and Targetcam offers this selection of them. Edit `OBJECT_CLASSES` to offer others.
+  - `hand` (also `hands`, `palm`, `thumb`, `thumbs up`): Google's **MediaPipe Hand Landmarker**
+    (`apps/backend/app/hands.py`, about 20 ms): finds up to two hands and their 21 finger joints, which are turned into
+    a first silhouette that GrabCut then pulls onto the real skin edge (about 35 ms), so a thumb held up is outlined as a thumb (and in Terminator mode wrapped by the mesh, whose outline is drawn as a smooth Bezier curve through the points; objects with straight edges such as a phone keep their straight sides). It
+    needs the **optional** `mediapipe` Python package (large, about 100 MB with its helpers): `python run.py --hands`, or
+    `pip install mediapipe` in the venv. Without it the word `hand` shows a note and everything else still works. The
+    8 MB model file is downloaded after you agree, like the others.
   - **A pen is not in the list** (it is too thin for a general detector). Use the **Auto** method for that. Any other
     word just shows a note saying it is not in the list.
 
@@ -206,37 +212,58 @@ tracker is active. For better tracking of a thin pen, either put the `vittrack.o
 into `apps/backend/models/` (used automatically, tracker `vit`), or use a build that has CSRT
 (`opencv-contrib-python`, which replaces `opencv-python` in the venv; used automatically, tracker `csrt`).
 
-## Terminator mode (scan once, everything found stays marked)
+## Terminator mode (continuous scan, the mesh is redrawn every pass)
 
-**The mesh follows the object's real boundary**, not its rectangle: for each found item (except faces, which get the
-globe) the scan cuts the object out of its detection box (`apps/backend/app/segment.py`), first by the colour that sets it
-apart from its surroundings (the same learning as the Colour method, so a pen in front of a face is cut out alone), and
-if it has no colour of its own with OpenCV's GrabCut. The outline comes back as `outline: [[x, y], ...]` in the scan result
-and the mesh is drawn only inside it, with rows and columns bowed a little so the shape looks wrapped. If the cut-out fails
-(a plain object on a plain background) the item keeps the rectangle mesh. Only the 6 best items are cut out (about 5 to
-30 ms each).
+A tab with the T-800's red vision, modelled on two film frames (not included in the repository). Pick a camera, type what
+to look for (default `face`) and press **Scan**.
 
-A third tab with the T-800's red vision, modelled on two film frames (not included in the repository).
-Pick a camera, type what to look for (default `face`) and press **Scan**: while it runs, a red line sweeps down the
-picture and the numbers on screen race; then every item found gets a **wireframe mesh** (a globe for faces, a lattice
-for other things, revealed from the top down) with a small `01 FACE 94` tag, and the screen text is typed out.
+**How it works.** The scan **repeats until you press Stop**: the picture is searched, the result is drawn, and the next
+search starts at once. Each result is drawn as a **wireframe mesh over everything found**, from the top of the picture to
+the bottom in about 0.7 s, with a small `01 FACE 94` tag (label and score). The previous marks disappear row by row as
+the new ones appear, so the mesh jumps to where the object is now. Nothing is tracked between scans: a mesh stays where it
+was found until the next pass redraws it, so a fast-moving object is marked a moment late (how late depends on how long a
+scan takes on your machine). **Stop** freezes the marks, **Clear** removes them and all the screen text (nothing is shown
+before the first scan). You can change the words while it runs; they are read at the start of every scan. A scan error
+(for example a model that is not downloaded yet) stops the loop and is shown in red under the Scan button. The marks are
+dropped when you change the camera or the mirror setting, since they belong to one picture.
+
+**What it looks for.** Words, comma separated, can be combined (`face, cup`):
+- `face`, `eye`, `head`: the fast YuNet detector.
+- `hand` (also `thumbs up`, `palm`): the MediaPipe hand model. It is an optional package, see the AI detector section.
+- `cup`, `phone`, `person`, ...: the short list of everyday things, found by YOLOX (see the AI detector section).
+
+**The mesh.**
+- **It follows the object's real boundary**, not its rectangle. For each found item (faces get a globe instead) the scan
+  cuts the object out of its detection box (`apps/backend/app/segment.py`): first by the colour that sets it apart from
+  its surroundings (the same learning as the Colour method, so a pen in front of a face is cut out alone), and if it
+  has no colour of its own with OpenCV's GrabCut. The outline comes back as `outline: [[x, y], ...]` in the scan result
+  and the mesh is drawn only inside it, with rows and columns bowed a little so the shape looks wrapped. If the cut-out
+  fails (a plain object on a plain background) the item keeps the rectangle mesh. Only the 3 best items are cut out
+  (GrabCut costs about 0.1 s each).
+- **Hands** bring their own outline: the 21 finger joints give a first silhouette that GrabCut pulls onto the real skin
+  edge, and the outline is drawn as a smooth Bezier curve (objects with straight edges, such as a phone, keep their
+  straight sides).
+- **It gets denser as the object gets bigger**: about one line per 15 pixels (9 to 28 rows, 7 to 22 columns), so a
+  large object is not covered by a few widely spaced lines. The setting is `MESH_CELL_PX` in `apps/web/lib/terminator.ts`.
 
 **The look** was measured from the frames, not guessed: the picture is a red duotone (shadows black, mid tones a deep red
 such as 150/30/23, brighter areas salmon, only lamps nearly white; the mapping is an SVG filter built from the measured
 colour stops in `apps/web/lib/terminator.ts`), the screen text is pale mint-white (about 221/239/228, wide bold capitals
-with a soft dark edge), the meshes pale yellow-green and the mini-map grid pale cyan. **The screen info** follows the
-frames: `CRITERIA:` with a row of asterisks and a count with a short label (`003 FACE`, `HGHT 081`), `DEGREE ABSOLUTE /
-CHECKSUM / EXTRAPOLATION LEVEL`, a lattice mini-map with a blip per item, `SCAN MODE / ACQUIRE / PRIORITY` with one row
-per item (`FACE 00287 00115 94` = x, y, score), `ALL MEASURED`, and two number pairs beside the best item. The numbers are
-real values from the scan in the film's number format; while scanning they are random digits. If the best item is on
-the right half of the picture the text layout flips to the left, so it stays off the item. The picture is
-searched **once**: nothing is tracked afterwards, so the marks stay where they were found even if things move. **Rescan**
-searches again, **Clear** removes the marks and all the screen text (nothing is shown before the first scan either). The marks are dropped when you change the camera or the mirror setting, since
-they belong to one picture. `face` uses the fast YuNet detector; the other listed words (`cup`, `phone`, `person`…) use YOLOX (see the AI detector
-section). Words can be combined: `face, cup`.
-Technically: `POST /api/robocop/scan {words, min_score?}` runs the detector once on the newest picture (as displayed,
-mirror applied) and returns `{width, height, items: [{label, score, x, y, w, h}], note}` best first, duplicates merged,
-at most 12 items, weak hits (score below 0.35) left out. The camera and mirror setting are shared with Robocop mode.
+with a soft dark edge), the meshes pale yellow-green and the mini-map grid pale cyan.
+
+**The screen info** follows the frames: `CRITERIA:` with a row of asterisks and a count with a short label (`003 FACE`,
+`HGHT 081`; labels are cut to four letters, as in the film, so `phone` is `PHON`), `DEGREE ABSOLUTE / CHECKSUM /
+EXTRAPOLATION LEVEL`, a lattice mini-map with a blip per item, `SCAN MODE / ACQUIRE / PRIORITY` with one row per item
+(`FACE 00287 00115 94` = x, y, score), `ALL MEASURED`, and two number pairs beside the best item. The numbers are real
+values from the scan in the film's number format; until the first result arrives they are random digits. The text is
+typed out once, then its numbers update in place on every pass. If the best item is on the right half of the picture the
+text layout flips to the left, so it stays off the item.
+
+**Technically:** `POST /api/robocop/scan {words, min_score?}` runs the detector once on the newest picture (as displayed,
+mirror applied) and returns `{width, height, ts, words, note, items: [{label, score, x, y, w, h, outline}]}`, best first,
+duplicates merged, at most 12 items, weak hits (score below 0.35) left out. The web page calls it again and again
+(`apps/web/lib/useScanLoop.ts`; `DRAW_MS` is the drawing time of a pass). The camera and mirror setting are shared with
+Robocop mode.
 
 ## Backend API
 
@@ -304,5 +331,6 @@ list at `/api/models`). Each comes under its own licence, which you should read 
 - **YuNet**, the face detector, from OpenCV Zoo (MIT licence as far as I know).
 - **FER+**, Microsoft's facial-expression model, from the ONNX Model Zoo (MIT licence as far as I know).
 - **YOLOX-S**, the object detector, from OpenCV Zoo (Apache-2.0 licence as far as I know).
+- **MediaPipe Hand Landmarker** (optional, for hands), from Google (Apache-2.0 licence as far as I know); the `mediapipe` package is separate and optional.
 
 Emotion readings are for entertainment only and are not a reliable measure of anyone's feelings.

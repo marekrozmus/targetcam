@@ -6,19 +6,19 @@ import RedFilter from "./RedFilter";
 import TerminatorHud from "./TerminatorHud";
 import ViewHud from "./ViewHud";
 import WireMesh from "./WireMesh";
-import { API_URL, ROBOCOP_WS_URL } from "@/lib/api";
+import { ROBOCOP_WS_URL } from "@/lib/api";
 import { Interlacer } from "@/lib/interlace";
-import type { RobocopMeta, ScanResult } from "@/lib/types";
+import type { RobocopMeta } from "@/lib/types";
 import { useFrameStream } from "@/lib/useFrameStream";
+import { DRAW_MS, useScanLoop } from "@/lib/useScanLoop";
 import { useVisibleCamera } from "@/lib/useVisibleCamera";
 
 const FILM_KEY = "targetcam.robocop.film";
-const MIN_SWEEP_MS = 1500; // the scanning animation plays at least this long, even if the scan is quick
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * Terminator mode: pick a camera, press Scan. The picture is searched ONCE and everything found is
- * marked on screen and stays marked (nothing is tracked). Rescan searches again.
+ * Terminator mode: pick a camera, press Scan. The picture is searched again and again; every result is drawn as a
+ * wireframe mesh from the top to the bottom over everything found (nothing is tracked in between). Stop freezes the marks.
  */
 export default function TerminatorMode() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -45,46 +45,20 @@ export default function TerminatorMode() {
   );
   const { conn, meta } = useFrameStream<RobocopMeta>(ROBOCOP_WS_URL, onFrame);
 
-  // ---- the scan ----
+  // ---- the scan: repeats until stopped ----
   const [words, setWords] = useState("face");
-  const [result, setResult] = useState<ScanResult | null>(null);
-  const [scanning, setScanning] = useState(false);
-  const [scanError, setScanError] = useState<string | null>(null);
-  const [scanKey, setScanKey] = useState(0); // restarts the box animation on every scan
-
-  const runScan = async () => {
-    if (scanning) return;
-    setScanning(true);
-    setResult(null);
-    setScanError(null);
-    const started = Date.now();
-    try {
-      const r = await fetch(`${API_URL}/api/robocop/scan`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ words }),
-      });
-      const body = await r.json().catch(() => null);
-      if (!r.ok) throw new Error(typeof body?.detail === "string" ? body.detail : `scan failed (${r.status})`);
-      await new Promise((done) => setTimeout(done, Math.max(0, MIN_SWEEP_MS - (Date.now() - started))));
-      setResult(body as ScanResult);
-      setScanKey((k) => k + 1);
-    } catch (e) {
-      setScanError(e instanceof Error ? e.message : "scan failed");
-    } finally {
-      setScanning(false);
-    }
-  };
+  const { result, previous, cycle, firstKey, running, error: scanError, start, stop, clear } = useScanLoop(words);
+  const scanning = running && !result; // numbers race until the first result is in
 
   // Marks belong to one picture: drop them when the camera, mirroring or picture size changes.
   const cameraIndex = status?.camera_index ?? null;
   const mirrored = status?.mirror ?? null;
   useEffect(() => {
-    setResult(null);
-  }, [cameraIndex, mirrored]);
+    clear();
+  }, [cameraIndex, mirrored, clear]);
   useEffect(() => {
-    if (result && meta && (meta.width !== result.width || meta.height !== result.height)) setResult(null);
-  }, [meta, result]);
+    if (result && meta && (meta.width !== result.width || meta.height !== result.height)) clear();
+  }, [meta, result, clear]);
 
   const streaming = status?.state === "streaming";
   const aspect = meta ? meta.width / meta.height : 4 / 3;
@@ -99,13 +73,7 @@ export default function TerminatorMode() {
             ? `Camera problem${status.error ? `: ${status.error}` : ""}`
             : null;
 
-  const readout = scanning
-    ? "SCANNING"
-    : result
-      ? result.items.length
-        ? `${result.items.length} FOUND`
-        : "NOTHING FOUND"
-      : "READY";
+  const readout = result ? (result.items.length ? `${result.items.length} FOUND` : "NOTHING FOUND") : running ? "SCANNING" : "READY";
 
   return (
     <>
@@ -124,11 +92,21 @@ export default function TerminatorMode() {
           )}
           {streaming && (
             <div className="overlay">
-              {scanning && <div className="scan-sweep" />}
-              {result?.items.map((it, i) => (
-                <WireMesh key={`${scanKey}-${i}`} item={it} index={i} result={result} />
-              ))}
-              <TerminatorHud result={result} scanning={scanning} scanKey={scanKey} word={words} />
+              {previous && (
+                <div key={`old-${cycle}`} className="mesh-layer old" style={{ animationDuration: `${DRAW_MS}ms` }}>
+                  {previous.items.map((it, i) => (
+                    <WireMesh key={i} item={it} index={i} result={previous} />
+                  ))}
+                </div>
+              )}
+              {result && (
+                <div key={`new-${cycle}`} className="mesh-layer new" style={{ animationDuration: `${DRAW_MS}ms` }}>
+                  {result.items.map((it, i) => (
+                    <WireMesh key={i} item={it} index={i} result={result} />
+                  ))}
+                </div>
+              )}
+              <TerminatorHud result={result} scanning={scanning} scanKey={firstKey} word={words} />
             </div>
           )}
           {film && <div className="crt" />}
@@ -181,20 +159,24 @@ export default function TerminatorMode() {
                 maxLength={100}
                 placeholder="face"
                 onChange={(e) => setWords(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && streaming && runScan()}
+                onKeyDown={(e) => e.key === "Enter" && streaming && !running && words.trim() && start()}
               />
             </label>
             <div className="row">
-              <button className="primary" onClick={runScan} disabled={!streaming || scanning || !words.trim()}>
-                {scanning ? "Scanning…" : result || scanError ? "Rescan" : "Scan"}
-              </button>
-              <button onClick={() => setResult(null)} disabled={!result}>Clear</button>
+              {running ? (
+                <button className="primary" onClick={stop}>Stop</button>
+              ) : (
+                <button className="primary" onClick={start} disabled={!streaming || !words.trim()}>
+                  {result ? "Scan again" : "Scan"}
+                </button>
+              )}
+              <button onClick={clear} disabled={!result}>Clear</button>
             </div>
             <p className="hint">
-              The picture is searched once and what is found stays marked, even if it moves. Press Rescan to search
-              again. Words: face, eye, head and a short list of everyday things (cup, phone, person, …), see the README. A pen is not detectable here.
+              The picture is searched again and again: a wireframe mesh is drawn from top to bottom over what was
+              found, and the next scan starts at once. Press Stop to freeze the marks. You can change the words while it runs. Words: face, eye, head, hand (or thumbs up; needs the optional mediapipe package) and a short list of everyday things (cup, phone, person, …), see the README. A pen is not detectable here.
             </p>
-            {result?.note && <p className="hint">{result.note}</p>}
+            {result?.note && <p className="error">{result.note}</p>}
             {scanError && <p className="error">{scanError}</p>}
           </section>
 
@@ -202,7 +184,10 @@ export default function TerminatorMode() {
             <section>
               <h3>Found</h3>
               {result.items.length === 0 ? (
-                <p className="hint">Nothing matched “{result.words.join(", ")}”. Try another word, better light, or Rescan.</p>
+                <>
+                  <p className="hint">Nothing matched “{result.words.join(", ")}”. Try another word, better light, or Scan again.</p>
+                  {result.note && <p className="error">{result.note}</p>}
+                </>
               ) : (
                 <ol className="scan-list">
                   {result.items.map((it, i) => (

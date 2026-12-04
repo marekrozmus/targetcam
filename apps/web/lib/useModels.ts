@@ -5,8 +5,10 @@ import { API_URL } from "./api";
 import type { ModelInfo } from "./types";
 
 /** The models the backend knows and whether each is on disk, waiting for the user's OK or being downloaded. */
-export function useModels(intervalMs = 1500) {
+export function useModels(intervalMs = 1500, fastMs = 300) {
   const [models, setModels] = useState<ModelInfo[]>([]);
+  const downloading = models.some((m) => m.state === "downloading"); // poll quickly then: a small model is done in a second
+  const every = downloading ? fastMs : intervalMs;
 
   useEffect(() => {
     let disposed = false;
@@ -19,12 +21,12 @@ export function useModels(intervalMs = 1500) {
       }
     };
     tick();
-    const id = setInterval(tick, intervalMs);
+    const id = setInterval(tick, every);
     return () => {
       disposed = true;
       clearInterval(id);
     };
-  }, [intervalMs]);
+  }, [every]);
 
   /** Agree to (`download`) or refuse (`decline`) fetching a model. */
   const answer = useCallback(async (key: string, what: "download" | "decline") => {

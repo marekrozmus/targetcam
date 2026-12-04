@@ -52,6 +52,8 @@ def main() -> int:
         found = det.detect(frame, classes)
     print(f"steady speed: {(time.time() - t1) / runs * 1000:.0f} ms per detection")
     print(f"looking for {classes}: {len(found)} detection(s)")
+    if getattr(det, "warning", None):
+        print(f"  NOTE: {det.warning}")
     for d in sorted(found, key=lambda d: -d.score):
         print(f"  {d.label} {d.score:.2f} at x={d.x:.0f} y={d.y:.0f} w={d.w:.0f} h={d.h:.0f}")
         cv2.rectangle(frame, (int(d.x), int(d.y)), (int(d.x + d.w), int(d.y + d.h)), (0, 255, 0), 2)

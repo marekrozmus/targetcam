@@ -48,17 +48,32 @@ export function meshKind(label: string): MeshKind {
 
 const f1 = (v: number) => v.toFixed(1);
 
+/** Wanted size of one mesh cell, in picture pixels: small objects keep a coarse mesh, big ones get more lines. */
+export const MESH_CELL_PX = 15;
+export interface Density {
+  rows: number;
+  cols: number;
+}
+
+/** How many mesh rows and columns an object of this size (picture pixels) gets: never fewer than the basic 9 x 7. */
+export function meshDensity(w: number, h: number): Density {
+  const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(n)));
+  return { rows: clamp(h / MESH_CELL_PX, 9, 28), cols: clamp(w / MESH_CELL_PX, 7, 22) };
+}
+
+const evenly = (from: number, to: number, n: number) => Array.from({ length: n }, (_, i) => from + ((to - from) * i) / (n - 1));
+
 /**
  * Wireframe in a 0..100 box, as SVG path strings. "globe": the front half of a sphere (latitude and longitude lines),
  * tilted a little so it reads as 3D. "lattice": a plain grid.
  */
-export function meshPaths(kind: MeshKind): string[] {
+export function meshPaths(kind: MeshKind, density?: Density): string[] {
   const paths: string[] = [];
   if (kind === "lattice") {
-    for (let i = 0; i <= 8; i++) {
-      const p = f1((i / 8) * 100);
-      paths.push(`M ${p} 0 L ${p} 100`, `M 0 ${p} L 100 ${p}`);
-    }
+    const rows = density?.rows ?? 8;
+    const cols = density?.cols ?? 8;
+    for (let i = 0; i <= cols; i++) paths.push(`M ${f1((i / cols) * 100)} 0 L ${f1((i / cols) * 100)} 100`);
+    for (let i = 0; i <= rows; i++) paths.push(`M 0 ${f1((i / rows) * 100)} L 100 ${f1((i / rows) * 100)}`);
     return paths;
   }
   const tilt = (18 * Math.PI) / 180;
@@ -81,12 +96,15 @@ export function meshPaths(kind: MeshKind): string[] {
     return d.trim();
   };
   const deg = (d: number) => (d * Math.PI) / 180;
-  for (const lat of [-60, -30, 0, 30, 60]) {
+  // the basic globe has 5 parallels and 7 meridians; a bigger face gets more of both
+  const lats = density ? evenly(-66, 66, Math.max(5, Math.round(density.rows * 0.6))) : [-60, -30, 0, 30, 60];
+  const lons = density ? evenly(-78, 78, Math.max(7, Math.round(density.cols * 0.9))) : [-75, -50, -25, 0, 25, 50, 75];
+  for (const lat of lats) {
     const pts = [];
     for (let lon = -90; lon <= 90; lon += 6) pts.push(point(deg(lat), deg(lon)));
     paths.push(line(pts));
   }
-  for (const lon of [-75, -50, -25, 0, 25, 50, 75]) {
+  for (const lon of lons) {
     const pts = [];
     for (let lat = -90; lat <= 90; lat += 6) pts.push(point(deg(lat), deg(lon)));
     paths.push(line(pts));
@@ -124,16 +142,63 @@ export function crossings(points: Pt[], axis: "x" | "y", value: number): number[
   return out.sort((m, n) => m - n);
 }
 
+/** Control points of the cubic Bezier from `p1` to `p2` that follows a Catmull-Rom spline through p0, p1, p2, p3. */
+function curveControls(p0: Pt, p1: Pt, p2: Pt, p3: Pt): [Pt, Pt] {
+  return [
+    [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6],
+    [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6],
+  ];
+}
+
+/** A closed smooth curve through `points` (a Catmull-Rom spline, the same curve as `bezierPath`), as a dense polyline. */
+export function smoothClosed(points: Pt[], steps = 8): Pt[] {
+  const n = points.length;
+  if (n < 3) return points;
+  const out: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = points[(i + n - 1) % n];
+    const p1 = points[i];
+    const p2 = points[(i + 1) % n];
+    const p3 = points[(i + 2) % n];
+    const [c1, c2] = curveControls(p0, p1, p2, p3);
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps;
+      const u = 1 - t;
+      out.push([
+        u * u * u * p1[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * p2[0],
+        u * u * u * p1[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * p2[1],
+      ]);
+    }
+  }
+  return out;
+}
+
+/** SVG path of a closed smooth curve through `points`: one cubic Bezier ("C") per point-to-point stretch. */
+export function bezierPath(points: Pt[]): string {
+  const n = points.length;
+  let d = `M ${f1(points[0][0])} ${f1(points[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const [c1, c2] = curveControls(points[(i + n - 1) % n], points[i], points[(i + 1) % n], points[(i + 2) % n]);
+    const end = points[(i + 1) % n];
+    d += ` C ${f1(c1[0])} ${f1(c1[1])} ${f1(c2[0])} ${f1(c2[1])} ${f1(end[0])} ${f1(end[1])}`;
+  }
+  return `${d} Z`;
+}
+
 /**
  * A wireframe that wraps an outline, like the mesh on the boots in the film: the outline itself, plus rows and columns
  * of a grid, each drawn only where it lies inside the shape, bowed a little so the shape looks rounded.
  * Returns the outline's bounding box (picture pixels) and SVG paths in a 0..100 box over that bounding box.
  */
-export function outlineMesh(points: Pt[], rows = 9, cols = 7): { box: Box; paths: string[] } {
-  const box = bounds(points);
+export function outlineMesh(points: Pt[], rows = 9, cols = 7, smooth = false): { box: Box; paths: string[] } {
+  // `smooth`: the outline is drawn as a round curve through its points (Bezier) instead of straight stretches, and the
+  // grid lines are cut by that curve; an object with straight edges (a phone) keeps the polygon
+  const curve = smooth && points.length >= 3 ? smoothClosed(points) : points;
+  const box = bounds(curve);
   if (points.length < 3 || box.w < 1 || box.h < 1) return { box, paths: [] };
-  const n: Pt[] = points.map(([x, y]) => [((x - box.x) / box.w) * 100, ((y - box.y) / box.h) * 100]);
-  const paths = [`M ${n.map(([x, y]) => `${f1(x)} ${f1(y)}`).join(" L ")} Z`];
+  const norm = (list: Pt[]): Pt[] => list.map(([x, y]) => [((x - box.x) / box.w) * 100, ((y - box.y) / box.h) * 100]);
+  const n = norm(curve);
+  const paths = [smooth ? bezierPath(norm(points)) : `M ${n.map(([x, y]) => `${f1(x)} ${f1(y)}`).join(" L ")} Z`];
   for (let i = 1; i < rows; i++) {
     const v = (i / rows) * 100;
     const xs = crossings(n, "y", v);

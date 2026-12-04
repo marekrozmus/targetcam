@@ -133,6 +133,7 @@ class ModelManager:
                 "source": s.source, "size_mb": s.size_mb, "folder": str(ai.MODELS_DIR),
                 "state": self.state(s.key), "error": self._errors.get(s.key),
                 "downloaded_mb": round(self._progress.get(s.key, (0, 0))[0] / 1e6, 1),
+                "total_mb": round(self._progress.get(s.key, (0, 0))[1] / 1e6, 1) or s.size_mb,
             }
             for s in self._specs.values()
         ]

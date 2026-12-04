@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RED_STOPS, bounds, crossings, hudData, label4, meshKind, meshPaths, outlineMesh, pad, redAt, redTable, type Pt } from "./terminator.ts";
+import { RED_STOPS, bezierPath, smoothClosed, bounds, crossings, hudData, label4, meshDensity, meshKind, meshPaths, outlineMesh, pad, redAt, redTable, type Pt } from "./terminator.ts";
 import type { ScanResult } from "./types.ts";
 
 test("the red mapping matches the colours measured in the reference frames", () => {
@@ -121,4 +121,31 @@ test("a degenerate outline gives no mesh instead of an error", () => {
   assert.deepEqual(outlineMesh([[5, 5], [10, 10]]).paths, []);
   assert.deepEqual(outlineMesh([[5, 5], [5, 5], [5, 5]]).paths, []);
   assert.deepEqual(outlineMesh([]).paths, []);
+});
+
+test("bigger objects get a denser mesh, small ones keep the basic one", () => {
+  assert.deepEqual(meshDensity(60, 80), { rows: 9, cols: 7 });
+  assert.deepEqual(meshDensity(100, 135), { rows: 9, cols: 7 });
+  const big = meshDensity(300, 400);
+  assert.ok(big.rows > 20 && big.cols > 15);
+  assert.deepEqual(meshDensity(5000, 5000), { rows: 28, cols: 22 }, "capped, so the mesh never becomes a solid block");
+  assert.ok(meshPaths("lattice", big).length > meshPaths("lattice").length);
+  assert.ok(meshPaths("globe", big).length > meshPaths("globe").length);
+  assert.equal(meshPaths("lattice", { rows: 8, cols: 8 }).length, 18);
+});
+
+test("a smooth outline is a Bezier through the same points and the mesh follows the curve", () => {
+  const tri: Pt[] = [[0, 0], [100, 0], [50, 90]];
+  const d = bezierPath(tri);
+  assert.ok(d.startsWith("M 0.0 0.0 C") && d.endsWith("Z"));
+  assert.equal((d.match(/ C /g) ?? []).length, 3, "one curve per stretch between points");
+  const dense = smoothClosed(tri, 8);
+  assert.equal(dense.length, 24);
+  assert.deepEqual(dense[0], [0, 0], "the curve passes through the original points");
+  assert.deepEqual(dense[8].map(Math.round), [100, 0]);
+  const plain = outlineMesh(tri);
+  const round = outlineMesh(tri, 9, 7, true);
+  assert.ok(plain.paths[0].includes(" L ") && !plain.paths[0].includes(" C "), "straight by default");
+  assert.ok(round.paths[0].includes(" C "));
+  assert.ok(round.paths.length > 3, "the grid is still drawn inside");
 });

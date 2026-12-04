@@ -384,6 +384,7 @@ AI_OVERRIDE_FACTOR = 2.5  # a detection that does not fit what is followed must 
 AI_OVERRIDE_MIN = 0.25  # ... and at least this much
 AI_FOLLOW_SECONDS = 10.0  # the colour follower alone may keep the lock this long without any detection
 FACE_LABELS = set(FACE_WORDS.values())  # parts of a face are followed by the detector itself, never by colour
+OWN_OUTLINE_LABELS = {"hand"}  # the detector (hands.py) also returns the outline and is fast, so no colour following either
 AI_FOLLOW_SIZE = 4.0  # the colour follower's box may be this many times bigger/smaller (area) than the detection
 AI_FOLLOW_REACH = 4.0  # ... and, while detections are recent, within this many box sizes of it
 AI_SWITCH_RUNS = 3  # a detection somewhere else must win this many detector runs in a row to replace the target
@@ -509,7 +510,7 @@ class AiTracker:
         if fresh and result is not None:
             # Colour following is for objects such as a pen, whose detector is slow. A face part is tiny, has no
             # colour of its own and its detector is fast: following its colour only finds clothes.
-            use_colour = result[2] not in FACE_LABELS
+            use_colour = result[2] not in FACE_LABELS and result[2] not in OWN_OUTLINE_LABELS
             self._following = use_colour and self._follower.select(frame, result[0])
             self._anchor_box, self._anchored_at = result[0], result[1]
         detected_recently = result is not None and now - result[1] <= AI_STALE_SECONDS
@@ -652,14 +653,14 @@ class AiTracker:
                     if best is not None:
                         box = Box(best.x, best.y, best.w, best.h)
                         self._result = (box, time.monotonic(), best.label)
-                        cut = None if best.label in FACE_LABELS else (box, gen)
+                        cut = None if best.label in FACE_LABELS else (box, gen, getattr(best, "outline", None))
                         self._fresh, self._misses = True, 0
                     else:
                         self._misses += 1
                         if self._misses >= AI_MISS_LIMIT:
                             self._result = None
             if cut is not None:  # cut the object out of its box (colour, else GrabCut, ~0.1 s) outside the lock
-                outline = safe_outline(frame, cut[0])
+                outline = list(cut[2]) if cut[2] else safe_outline(frame, cut[0])  # a detector's own outline first
                 with self._lock:
                     if cut[1] == self._generation:
                         self._outline = (outline, cut[0]) if outline else None
@@ -680,7 +681,7 @@ METHODS: dict[str, Callable[[], Tracker]] = {"color": ColorTracker, "lock": Lock
 
 SCAN_MIN_SCORE = 0.35  # one-shot scan: faces score 0.5+, YOLOX objects 0.3-0.9
 SCAN_MAX_ITEMS = 12
-SCAN_SEGMENT_ITEMS = 6  # only the best items are cut out (GrabCut costs about 0.1 s each)
+SCAN_SEGMENT_ITEMS = 3  # only the best items are cut out (GrabCut costs about 0.1 s each; the scan repeats continuously)
 
 
 class NoPictureError(RuntimeError):
@@ -861,7 +862,7 @@ class RobocopService:
             "items": [
                 {
                     "label": d.label, "score": round(d.score, 3), "x": d.x, "y": d.y, "w": d.w, "h": d.h,
-                    "outline": self._outline(frame, d) if i < SCAN_SEGMENT_ITEMS else None,
+                    "outline": self._outline(frame, d) if i < SCAN_SEGMENT_ITEMS or getattr(d, "outline", None) else None,
                 }
                 for i, d in enumerate(items)
             ],
@@ -872,6 +873,8 @@ class RobocopService:
         Faces have no outline: they are marked with a globe inside their box."""
         if d.label in FACE_LABELS:
             return None
+        if getattr(d, "outline", None):  # the detector knows it (hands)
+            return [[int(x), int(y)] for x, y in d.outline]
         try:
             points = self._segmenter(frame, Box(d.x, d.y, d.w, d.h))
         except Exception:  # a failed cut-out must never fail the scan
@@ -927,7 +930,7 @@ class RobocopService:
                 },
                 "needs_selection": getattr(self._tracker, "needs_selection", True),
                 "prompt": self._prompt,
-                "words": sorted(set(FACE_WORDS.values())) + OBJECT_WORDS,  # what the AI method can find
+                "words": sorted(set(FACE_WORDS.values()) | {"hand"}) + OBJECT_WORDS,  # what the AI method can find
                 "ai": getattr(self._tracker, "info", None),
                 "mirror": self._mirror,
             }
